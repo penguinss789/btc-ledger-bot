@@ -6,9 +6,9 @@
 # answered with exactly one decision JSON per line, read until EOF.
 #
 # Strategy (see STRATEGY.md): per asset, EMA(6) over EMA(24) with 2-candle
-# confirmation plus a 1% rise over the last 12 candles (3h) to enter; 50% of
-# estimated total holdings per position, at most 2 positions; exit on a
-# trailing stop (2.5% or 1.5x ATR, whichever wider), a 1.5% hard stop, EMA
+# confirmation plus a 1.25% rise over the last 12 candles (3h) to enter; 20% of
+# estimated total holdings per position, at most 1 position; exit on a
+# trailing stop (2.5% or 1.5x ATR, whichever wider), a 1% hard stop, EMA
 # cross back down, or 96 steps without an exit; once a position is up more
 # than 5% from its fill, the trailing stop tightens to 1.5% to protect the
 # gain; a 4% portfolio drawdown flattens everything and halts new entries.
@@ -39,19 +39,19 @@ FEE_NUM = 9970               # 0.3% fee: keep 9970/10000 of the traded value
 FEE_DEN = 10000
 ASSETS = ("ETH", "SOL", "RAY")
 
-# --- strategy parameters (validated on the practice window; see STRATEGY.md) ---
+# Parameters selected on the July–September independent development window.
 FAST_N = 6                   # fast EMA length (candles)
 SLOW_N = 24                  # slow EMA length (candles)
 CONFIRM = 2
 MOM_N = 12                   # momentum lookback (candles = 3h)
-MOM_MIN_BP = 100             # min rise over MOM_N candles to enter (1.00%)
-SIZE_PCT = 50                # buy size, percent of estimated total holdings
-MAX_POS = 2                  # max concurrent positions (filled + pending buys)
+MOM_MIN_BP = 125             # min rise over MOM_N candles to enter (1.25%)
+SIZE_PCT = 20                # buy size, percent of estimated total holdings
+MAX_POS = 1                  # max concurrent positions (filled + pending buys)
 STOP_BP = 250                # trailing stop distance (2.50% below the high)
 ATR_MULT_NUM = 3             # trailing stop is also at least ATR_MULT x ATR
 ATR_MULT_DEN = 2
 ATR_N = 14                   # ATR lookback (mean |close - prev close|, in %)
-HARD_STOP_BP = 150           # hard stop below the fill price (1.50%)
+HARD_STOP_BP = 100           # hard stop below the fill price (1.00%)
 MAX_HOLD = 96                # exit a position held this many steps (24h)
 REENTRY_COOL = 4             # steps to wait after an exit before re-entering
 DD_GUARD_BP = 400            # flatten all + halt entries past this drawdown
@@ -240,7 +240,8 @@ def main():
             t = c["t"]
             open_px = int(c["open"])
             close_px = int(c["close"])
-            if asset not in bot.view or type(t) is not int or t < 0:
+            if (asset not in bot.view or type(t) is not int or t < 0 or
+                    open_px <= 0 or close_px <= 0):
                 raise ValueError("bad line")
         except (ValueError, KeyError, TypeError, AttributeError):
             out.write('{"action":"hold"}\n')
@@ -251,4 +252,5 @@ def main():
         out.flush()
 
 
-main()
+if __name__ == "__main__":
+    main()
